@@ -118,6 +118,9 @@ footer{border-top-color:#e3e8f0;color:#667085}
 .rt-brand-icon img{width:27px;height:27px;object-fit:contain}
 .rt-brand-fallback{font-weight:900;font-size:18px;color:#3478f6}
 .rt-brand-copy{min-width:0}.rt-brand-copy strong{display:block;font-size:12px;line-height:1.35}.rt-brand-copy small{display:block;margin-top:4px;color:#667085;font-size:10px}
+.service-logo-wrap{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;border-radius:13px;background:#fff;box-shadow:0 2px 8px rgba(25,45,85,.08);padding:7px}
+.service-logo-wrap .service-logo{width:28px;height:28px;flex:auto}
+.service-logo-wrap .service-logo-fallback{width:28px;height:28px;border-radius:8px;font-size:13px}
 .rt-native-select{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
 @media(max-width:420px){.rt-brand-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.rt-brand-card{padding:9px;gap:8px}.rt-brand-icon{width:36px;height:36px;flex-basis:36px}.rt-brand-icon img{width:23px;height:23px}}
 
@@ -2194,40 +2197,48 @@ const BRAND_LOGOS = {
   tiktok:"tiktok",signal:"signal",microsoft:"microsoft",snapchat:"snapchat",
   binance:"binance",kucoin:""
 };
+function logoServiceKey(s){
+  return [s.resource_code,s.task_type,s.name,s.description].filter(Boolean).join(" ").toLowerCase().replace(/^zelnum[_\\s-]*/,"");
+}
 function logoDomainForService(s){
-  const c=String(s.resource_code||"");
-  if(c.startsWith("max"))return "max.ru";
-  if(c.startsWith("zalo"))return "zalo.me";
-  if(c.startsWith("kucoin"))return "kucoin.com";
-  if(c.startsWith("rcs"))return "messages.google.com";
-  if(c.includes("carrier"))return "gsma.com";
+  const c=logoServiceKey(s);
+  if(c.includes("max"))return "max.ru";
+  if(c.includes("zalo"))return "zalo.me";
+  if(c.includes("kucoin"))return "kucoin.com";
+  if(c.includes("coinw"))return "coinw.com";
+  if(c.includes("htx"))return "htx.com";
+  if(c.includes("band"))return "band.us";
+  if(c.includes("rcs"))return "messages.google.com";
+  if(c.includes("carrier")||c.includes("hlr")||c.includes("phone-status")||c.includes("phone-onoff")||c.includes("phone-model"))return "gsma.com";
   return "";
 }
 function logoForService(s){
-  const c=String(s.resource_code||"");
-  if(c.startsWith("whatsapp"))return BRAND_LOGOS.whatsapp;
-  if(c.startsWith("telegram"))return BRAND_LOGOS.telegram;
-  if(c.startsWith("viber"))return BRAND_LOGOS.viber;
-  if(c.startsWith("imessage"))return BRAND_LOGOS.imessage;
-  if(c.startsWith("rcs"))return BRAND_LOGOS.rcs;
-  if(c.startsWith("facebook"))return BRAND_LOGOS.facebook;
-  if(c.startsWith("apple"))return BRAND_LOGOS.apple;
-  if(c.startsWith("amazon"))return BRAND_LOGOS.amazon;
-  if(c.startsWith("instagram"))return BRAND_LOGOS.instagram;
-  if(c.startsWith("max"))return BRAND_LOGOS.max;
-  if(c.startsWith("netflix"))return BRAND_LOGOS.netflix;
-  if(c.startsWith("paypal"))return BRAND_LOGOS.paypal;
-  if(c.startsWith("line"))return BRAND_LOGOS.line;
-  if(c.startsWith("zalo"))return BRAND_LOGOS.zalo;
-  if(c.startsWith("linkedin"))return BRAND_LOGOS.linkedin;
-  if(c.startsWith("twitter"))return BRAND_LOGOS.twitter;
-  if(c.includes("carrier"))return BRAND_LOGOS.carrier;
-  if(c.startsWith("airbnb"))return BRAND_LOGOS.airbnb;
-  if(c.startsWith("tiktok"))return BRAND_LOGOS.tiktok;
-  if(c.startsWith("signal"))return BRAND_LOGOS.signal;
-  if(c.startsWith("microsoft"))return BRAND_LOGOS.microsoft;
-  if(c.startsWith("snapchat"))return BRAND_LOGOS.snapchat;
-  if(c.startsWith("binance"))return BRAND_LOGOS.binance;
+  const c=logoServiceKey(s);
+  if(c.includes("whatsapp")||c.includes("wavalid")||c.includes("wagender"))return BRAND_LOGOS.whatsapp;
+  if(c.includes("telegram")||c.includes("tgvalid")||c.includes("tggender")||c.includes("tgactive"))return BRAND_LOGOS.telegram;
+  if(c.includes("viber"))return BRAND_LOGOS.viber;
+  if(c.includes("imessage")||c.includes("appleid"))return BRAND_LOGOS.apple;
+  if(c.includes("rcs"))return BRAND_LOGOS.rcs;
+  if(c.includes("facebook")||c.includes("fbvalid")||c.includes("fbemail"))return BRAND_LOGOS.facebook;
+  if(c.includes("apple"))return BRAND_LOGOS.apple;
+  if(c.includes("amazon"))return BRAND_LOGOS.amazon;
+  if(c.includes("instagram")||c.includes("insvalid")||c.includes("insemail"))return BRAND_LOGOS.instagram;
+  if(c.includes("max"))return BRAND_LOGOS.max;
+  if(c.includes("netflix"))return BRAND_LOGOS.netflix;
+  if(c.includes("paypal"))return BRAND_LOGOS.paypal;
+  if(c.includes("line"))return BRAND_LOGOS.line;
+  if(c.includes("zalo"))return BRAND_LOGOS.zalo;
+  if(c.includes("linkedin"))return BRAND_LOGOS.linkedin;
+  if(c.includes("twitter"))return BRAND_LOGOS.twitter;
+  if(c.includes("airbnb"))return BRAND_LOGOS.airbnb;
+  if(c.includes("tiktok"))return BRAND_LOGOS.tiktok;
+  if(c.includes("signal"))return BRAND_LOGOS.signal;
+  if(c.includes("microsoft"))return BRAND_LOGOS.microsoft;
+  if(c.includes("snapchat"))return BRAND_LOGOS.snapchat;
+  if(c.includes("binance"))return BRAND_LOGOS.binance;
+  if(c.includes("coinw"))return "coinw";
+  if(c.includes("htx"))return "htx";
+  if(c.includes("band"))return "band";
   return "";
 }
 
@@ -2277,11 +2288,12 @@ function renderServices(){
 
       const logoSlug=logoForService(s);
       const logoDomain=logoDomainForService(s);
-      const logoHtml=logoSlug
-        ? `<img class="service-logo" src="https://cdn.simpleicons.org/${logoSlug}" alt="" loading="lazy" onerror="this.style.display='none'">`
+      const fallbackLogo=`<span class="service-logo-fallback">${esc((s.name||"?").slice(0,1).toUpperCase())}</span>`;
+      const logoHtml=`<span class="service-logo-wrap">${logoSlug
+        ? `<img class="service-logo" src="https://cdn.simpleicons.org/${logoSlug}" alt="" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.hidden=false"><span hidden>${fallbackLogo}</span>`
         : logoDomain
-          ? `<img class="service-logo" src="https://www.google.com/s2/favicons?domain=${logoDomain}&sz=64" alt="" loading="lazy" onerror="this.style.display='none'">`
-          : `<span class="service-logo-fallback">${esc((s.name||"?").slice(0,1).toUpperCase())}</span>`;
+          ? `<img class="service-logo" src="https://www.google.com/s2/favicons?domain=${logoDomain}&sz=64" alt="" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.hidden=false"><span hidden>${fallbackLogo}</span>`
+          : fallbackLogo}</span>`;
       const apiConfigured=String(s.task_type||"")!=="VERIFY_IN_DASHBOARD";
       html+=`<article class="service ${selected?"selected":""}" data-code="${esc(s.resource_code)}">
         <div class="service-heading">${logoHtml}<div><strong>${esc(s.name)}</strong><p>${esc(s.description)}</p></div></div>
