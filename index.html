@@ -1014,7 +1014,46 @@ async function renderAdminWorkspace(){
       categories=data.categories||[];adminServices=data.services||[];globalMarkupPercentage=Number(data.global_markup_percentage??10);
     }else{categories=[];adminServices=[];}
     app.innerHTML='<main class="wrap admin-workspace"><header><div><div class="admin-label">CONTROL CENTRE</div><div class="admin-shell-title">Administrator Dashboard</div><div class="admin-shell-subtitle">Secure operations · '+esc(adminRole||"Admin")+'</div></div><div class="admin-shell-actions"><div class="admin-bell-wrap"><button class="admin-bell" id="admin-notification-toggle" type="button" aria-label="Admin notifications" aria-expanded="false">🔔<span id="admin-notification-count" class="admin-bell-count">0</span></button><div class="admin-notification-panel" id="admin-notification-panel"><div class="item-top"><strong>Activity notifications</strong><div class="notification-tools"><button class="btn secondary" id="admin-notification-refresh" type="button">Refresh</button><button class="btn secondary" id="admin-notification-close" type="button" aria-label="Close notifications">✕ Close</button></div></div><button class="btn secondary" id="admin-notification-mark-all" type="button">Mark all read</button><div id="admin-notification-list"><p class="muted">Loading notifications…</p></div></div></div><button class="back-button" id="admin-back">← Customer portal</button><button class="back-button" id="admin-lock">Lock dashboard</button></div></header>'+adminMarkup()+'</main>';
-    document.getElementById("admin-back").onclick=async()=>{const oldToken=adminUnlockToken;adminUnlockToken="";sessionStorage.removeItem("dv_admin_unlock");if(adminIdleTimer)clearTimeout(adminIdleTimer);if(adminHeartbeatTimer){clearInterval(adminHeartbeatTimer);adminHeartbeatTimer=null;}if(supportPollTimer){clearInterval(supportPollTimer);supportPollTimer=null;}if(oldToken){try{await fetch(API+"/api/admin/security/lock",{method:"POST",headers:{"Authorization":"Bearer "+token,"X-Admin-Unlock":oldToken}});}catch(e){}}adminMode=true;renderDashboard();};
+    document.getElementById("admin-back").onclick=async()=>{
+      const backButton=document.getElementById("admin-back");
+      if(backButton){backButton.disabled=true;backButton.textContent="Opening customer portal…";}
+      // Validate the existing customer session BEFORE closing the admin unlock.
+      // This prevents a failed transition from dropping the user onto login.
+      try{
+        if(!token){try{token=sessionStorage.getItem("dv_session_token")||"";}catch(_){}}
+        if(!token)throw new Error("Your secure session is missing. Please sign in again.");
+        const me=await request("/api/me");
+        user=me.user||user;
+        const oldToken=adminUnlockToken;
+        if(oldToken){
+          try{await fetch(API+"/api/admin/security/lock",{method:"POST",headers:{"Authorization":"Bearer "+token,"X-Admin-Unlock":oldToken}});}catch(_){}
+        }
+        adminUnlockToken="";
+        try{sessionStorage.removeItem("dv_admin_unlock");}catch(_){}
+        if(adminIdleTimer){clearTimeout(adminIdleTimer);adminIdleTimer=null;}
+        if(adminHeartbeatTimer){clearInterval(adminHeartbeatTimer);adminHeartbeatTimer=null;}
+        if(supportPollTimer){clearInterval(supportPollTimer);supportPollTimer=null;}
+        if(window.adminNotificationTimer){clearInterval(window.adminNotificationTimer);window.adminNotificationTimer=null;}
+        if(window.adminNumberRequestTimer){clearInterval(window.adminNumberRequestTimer);window.adminNumberRequestTimer=null;}
+        adminMode=false;
+        adminRole=null;
+        adminPermissions=[];
+        await loadCustomerServices();
+        renderDashboard();
+      }catch(error){
+        const message=String(error&&error.message||error);
+        if(/unauthorized|invalid_session|session_expired|session_not_found|secure session is missing|401/i.test(message)){
+          token="";
+          try{sessionStorage.removeItem("dv_session_token");}catch(_){}
+          adminUnlockToken="";
+          try{sessionStorage.removeItem("dv_admin_unlock");}catch(_){}
+          renderLoginScreen("Your secure session has expired. Please sign in with Telegram again.");
+        }else{
+          if(backButton){backButton.disabled=false;backButton.textContent="← Customer portal";}
+          appNotice("Could not open the customer portal: "+message+". Your admin session is still open; try again.");
+        }
+      }
+    };
     document.getElementById("admin-lock").onclick=lockAdminDashboard;
     const lockNow=document.getElementById("admin-lock-now");if(lockNow)lockNow.onclick=lockAdminDashboard;
     setupAdminPageNavigation();
