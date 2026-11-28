@@ -5120,7 +5120,7 @@ if (
         await ensureProviderTasksSchema(env);
         const result=await env.DB.prepare(`
           SELECT o.id,o.user_id,u.telegram_id,u.username,u.first_name,o.resource_code,
-            o.quantity,o.customer_charge_cents,o.currency,o.status,o.result_reference,
+            s.input_type,o.quantity,o.customer_charge_cents,o.currency,o.status,o.result_reference,
             o.provider_task_id,o.created_at,
             CAST(substr(o.result_reference,8) AS INTEGER) AS upload_id,
             (SELECT pt.status FROM provider_tasks pt
@@ -5129,7 +5129,10 @@ if (
               WHERE pt.upload_id=CAST(substr(o.result_reference,8) AS INTEGER)) AS provider_task_exists,
             EXISTS(SELECT 1 FROM wallet_ledger l WHERE l.reference_id='order_refund:'||o.id
               AND l.transaction_type='order_refund') AS refunded
-          FROM orders o JOIN users u ON u.id=o.user_id ORDER BY o.id DESC LIMIT 100
+          FROM orders o JOIN users u ON u.id=o.user_id
+           LEFT JOIN upload_staging s ON s.id=CAST(substr(o.result_reference,8) AS INTEGER)
+           WHERE o.result_reference LIKE 'upload:%'
+           ORDER BY o.id DESC LIMIT 100
         `).all();
         return json({ok:true,orders:result.results||[]},200,origin);
       } catch(error) {
