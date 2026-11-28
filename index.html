@@ -2198,7 +2198,7 @@ const BRAND_LOGOS = {
   binance:"binance",kucoin:""
 };
 function logoServiceKey(s){
-  return [s.resource_code,s.task_type,s.name,s.description].filter(Boolean).join(" ").toLowerCase().replace(/^zelnum[_\\s-]*/,"");
+  return [s.resource_code,s.task_type,s.name,s.description].filter(Boolean).join(" ").toLowerCase().replace(/^zelnum_/,"");
 }
 function logoDomainForService(s){
   const c=logoServiceKey(s);
