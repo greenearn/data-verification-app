@@ -3480,7 +3480,7 @@ function wireAdmin(){
           :Number(order.refunded)?'<span class="pill">REFUNDED</span>':"";
         const canSubmitPaidOrders=adminRole==="main_admin"||adminRole==="full_admin"||adminPermissions.includes("checknumber_validate");
         const submitButton=canSubmitPaidOrders&&order.status==="pending"&&!Number(order.provider_task_exists)
-          ?'<button class="btn admin-submit-order" data-order-id="'+Number(order.id)+'" data-upload-id="'+Number(order.upload_id)+'" type="button">Submit paid order to CheckNumber</button>'
+          ?'<button class="btn admin-submit-order" data-order-id="'+Number(order.id)+'" data-upload-id="'+Number(order.upload_id)+'" data-input-type="'+esc(order.input_type||"phone")+'" type="button">Submit paid order to Zelnum</button>'
           :"";
         const uncertain=order.provider_task_status==="submission_unknown"
           ?'<p class="error">Provider submission outcome is uncertain. Check the provider dashboard before taking action.</p>':"";
@@ -3494,11 +3494,18 @@ function wireAdmin(){
       adminOrdersList.querySelectorAll(".admin-submit-order").forEach(button=>{
         button.onclick=async()=>{
           const uploadId=Number(button.dataset.uploadId);
-          if(!uploadId||!await appConfirm("Submit this paid customer order to CheckNumber? This uses your provider balance."))return;
+          if(!uploadId)return;
+          const inputType=String(button.dataset.inputType||"phone");
+          let countryCode="";
+          if(inputType==="phone"){
+            countryCode=(await appPrompt("Enter the two-letter country code for these phone numbers (for Nepal enter NP).", "NP")||"").trim().toUpperCase();
+            if(!/^[A-Z]{2}$/.test(countryCode)){appNotice("Enter a valid two-letter country code, for example NP, IN, US or GB.");return;}
+          }
+          if(!await appConfirm("Submit paid order #"+Number(button.dataset.orderId)+" to Zelnum? This will use your Zelnum provider balance and process the uploaded file."))return;
           button.disabled=true;
           button.textContent="Submitting…";
           try{
-            const result=await request("/api/admin/provider-tasks/submit","POST",{upload_id:uploadId});
+            const result=await request("/api/admin/provider-tasks/submit","POST",{upload_id:uploadId,provider:"zelnum",country_code:countryCode});
             appNotice("Paid order submitted. Provider task #"+result.task.id+".");
             await loadAdminOrders();
             await loadProviderTasks();
@@ -3507,7 +3514,7 @@ function wireAdmin(){
             appNotice("Submission result: "+error.message+". If uncertain, check the provider dashboard before retrying.");
             await loadAdminOrders();
             button.disabled=false;
-            button.textContent="Submit paid order to CheckNumber";
+            button.textContent="Submit paid order to Zelnum";
           }
         };
       });
