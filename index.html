@@ -1290,13 +1290,27 @@ async function wireRealtimeQuickCheck(){
         ...activeQuote,idempotency_key:activeKey,identifier:document.getElementById("rt-identifier").value.trim(),
         consent_confirmed:true
       });
-      const results=data.result?.results||[];
-      const lines=results.map(item=>(item.product||"Product")+" — "+String(item.result||"unknown").toUpperCase()+
-        (item.billing_status?" · "+item.billing_status:"")+(item.error_code?" · "+item.error_code:""));
-      output.textContent="Check completed. Order #"+data.order_id+
-        (data.settlement?.customer_charge_cents!=null?" · Charged "+money(data.settlement.customer_charge_cents,"USDT"):"")+
-        (data.settlement?.refund_cents>0?" · Refunded "+money(data.settlement.refund_cents,"USDT"):"")+
-        (lines.length?"\n"+lines.join("\n"):"\n"+JSON.stringify(data.result));
+      const providerResult=data.result||{};
+      const results=Array.isArray(providerResult.results)?providerResult.results:[];
+      const providerStatus=String(providerResult.status||providerResult.request_status||"unknown").toLowerCase();
+      const heading=providerStatus==="succeeded"?"Verification succeeded":
+        providerStatus==="partial_succeeded"?"Verification partially completed":
+        providerStatus==="failed"?"Verification failed":"Verification response received";
+      const lines=results.map(item=>(item.product||("Product "+(item.product_id||"")))+" — "+
+        String(item.result||"unknown").toUpperCase()+
+        (item.billing_status?" · Billing: "+item.billing_status:"")+
+        (item.charged_amount!=null?" · Charged $"+Number(item.charged_amount).toFixed(6):"")+
+        (item.refunded_amount!=null&&Number(item.refunded_amount)>0?" · Refunded $"+Number(item.refunded_amount).toFixed(6):"")+
+        (item.error_code?" · "+item.error_code:""));
+      if(data.settlement?.reconciliation_required){
+        output.textContent="Verification response received, but provider billing exceeded the reserved quote. Order #"+
+          data.order_id+" has been held for administrator reconciliation. No further check was submitted.";
+      }else{
+        output.textContent=heading+". Order #"+data.order_id+
+          (data.settlement?.customer_charge_cents!=null?" · Charged "+money(data.settlement.customer_charge_cents,"USDT"):"")+
+          (data.settlement?.refund_cents>0?" · Refunded "+money(data.settlement.refund_cents,"USDT"):"")+
+          (lines.length?"\n"+lines.join("\n"):"\n"+JSON.stringify(providerResult));
+      }
       resetQuote();await refreshWalletBalance();await loadOrders();
     }catch(error){
       output.textContent="Check status: "+error.message+
