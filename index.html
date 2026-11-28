@@ -110,6 +110,16 @@ input:focus,select:focus,textarea:focus{border-color:#6366f1;box-shadow:0 0 0 3p
 footer{border-top-color:#e3e8f0;color:#667085}
 
 .service-heading{display:flex;align-items:center;gap:11px;min-height:48px}.service-logo{width:34px;height:34px;object-fit:contain;flex:0 0 34px}.service-logo-fallback{width:34px;height:34px;display:grid;place-items:center;flex:0 0 34px;border-radius:10px;background:linear-gradient(135deg,#dbeafe,#ede9fe);color:#4338ca;font-weight:900;font-size:16px}.service-heading p{margin:3px 0 0}.service strong{display:block}
+.rt-brand-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:10px 0 18px}
+.rt-brand-card{display:flex;align-items:center;gap:11px;min-height:76px;padding:12px;border:1px solid #e1e7f2;border-radius:16px;background:linear-gradient(145deg,#fff,#f8faff);color:#1d2740;text-align:left;cursor:pointer;transition:border-color .18s,box-shadow .18s,transform .18s}
+.rt-brand-card:hover{transform:translateY(-1px);box-shadow:0 8px 18px rgba(42,65,112,.09)}
+.rt-brand-card[aria-pressed="true"]{border:2px solid #3478f6;background:linear-gradient(145deg,#f0f6ff,#fff);box-shadow:0 0 0 3px rgba(52,120,246,.10)}
+.rt-brand-icon{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;border-radius:13px;background:#fff;box-shadow:0 2px 8px rgba(25,45,85,.08)}
+.rt-brand-icon img{width:27px;height:27px;object-fit:contain}
+.rt-brand-fallback{font-weight:900;font-size:18px;color:#3478f6}
+.rt-brand-copy{min-width:0}.rt-brand-copy strong{display:block;font-size:12px;line-height:1.35}.rt-brand-copy small{display:block;margin-top:4px;color:#667085;font-size:10px}
+.rt-native-select{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+@media(max-width:420px){.rt-brand-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.rt-brand-card{padding:9px;gap:8px}.rt-brand-icon{width:36px;height:36px;flex-basis:36px}.rt-brand-icon img{width:23px;height:23px}}
 
 /* Premium soft-depth visual system */
 body{background:radial-gradient(ellipse at 10% 0%,#eef3ff 0,transparent 36%),radial-gradient(ellipse at 100% 20%,#fff4e3 0,transparent 28%),#f7f8fc;color:#1d2740}
@@ -1215,9 +1225,33 @@ async function wireRealtimeQuickCheck(){
     try{
       const data=await request("/api/zelnum/realtime/catalogue");
       const products=data.products||[];
+      const cards=document.getElementById("rt-product-cards");
+      const brandById={47:{slug:"whatsapp",label:"WhatsApp"},50:{slug:"telegram",label:"Telegram"},51:{slug:"facebook",label:"Facebook"},52:{slug:"facebook",label:"Facebook"},48:{slug:"instagram",label:"Instagram"},49:{slug:"instagram",label:"Instagram"}};
       select.innerHTML='<option value="">Choose a realtime service</option>'+
         products.map(p=>'<option value="'+Number(p.product_id)+'" data-series="'+esc(p.series)+'">'+esc(p.name)+'</option>').join("");
-      if(!products.length){select.innerHTML='<option value="">No realtime products are enabled yet</option>';output.textContent="Realtime checking is not available yet. An administrator must enable products first.";}
+      if(cards){
+        cards.innerHTML=products.map(p=>{
+          const brand=brandById[Number(p.product_id)]||{slug:"",label:"Service"};
+          const fallback=esc((brand.label||p.name||"?").slice(0,1).toUpperCase());
+          const kind=String(p.series||"").toLowerCase()==="email"?"Email":"Phone";
+          const icon=brand.slug
+            ?'<img src="https://cdn.simpleicons.org/'+brand.slug+'" alt="'+esc(brand.label)+' logo" loading="lazy" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span class="rt-brand-fallback" hidden>'+fallback+'</span>'
+            :'<span class="rt-brand-fallback">'+fallback+'</span>';
+          return '<button type="button" class="rt-brand-card" data-rt-product-id="'+Number(p.product_id)+'" aria-pressed="false"><span class="rt-brand-icon">'+icon+'</span><span class="rt-brand-copy"><strong>'+esc(p.name)+'</strong><small>'+esc(brand.label)+' · '+kind+'</small></span></button>';
+        }).join("");
+        cards.querySelectorAll("[data-rt-product-id]").forEach(card=>{
+          card.onclick=()=>{
+            select.value=card.dataset.rtProductId;
+            select.dispatchEvent(new Event("change",{bubbles:true}));
+            cards.querySelectorAll(".rt-brand-card").forEach(item=>item.setAttribute("aria-pressed",String(item===card)));
+          };
+        });
+      }
+      if(!products.length){
+        select.innerHTML='<option value="">No realtime products are enabled yet</option>';
+        if(cards)cards.innerHTML='<p class="note">No realtime products are currently available.</p>';
+        output.textContent="Realtime checking is not available yet. An administrator must enable products first.";
+      }
     }catch(error){select.innerHTML='<option value="">Could not load services</option>';showError(error);}
   }
   function resetQuote(){activeQuote=null;activeKey=null;activeInput=null;confirmButton.classList.add("hidden");}
@@ -1434,8 +1468,11 @@ function renderDashboard(){
     <section id="quick-check" class="panel">
       <div class="item-top"><h2>Realtime Quick Check</h2><span class="pill">Live quote first</span></div>
       <p>Check one phone number or email address against an enabled realtime service. You will see the final wallet price before confirming. Only submit identifiers you own or are authorized to check.</p>
-      <label class="field" for="rt-product-select">Realtime service</label>
-      <select id="rt-product-select"><option value="">Loading realtime services…</option></select>
+      <label class="field" for="rt-product-select">Choose a realtime product</label>
+      <div id="rt-product-cards" class="rt-brand-grid" aria-label="Realtime products">
+        <p class="note">Loading product logos…</p>
+      </div>
+      <select id="rt-product-select" class="rt-native-select" aria-label="Realtime service"><option value="">Loading realtime services…</option></select>
       <label class="field" for="rt-identifier">Phone number or email</label>
       <input id="rt-identifier" type="text" maxlength="254" autocomplete="off" placeholder="Example: +97798XXXXXXXX or name@example.com">
       <label class="field" for="rt-country">Country code (phone only)</label>
