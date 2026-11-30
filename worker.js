@@ -1643,14 +1643,29 @@ async function submitStagedProviderTask(env, uploadId, options = {}) {
   const countryCode=String(options.countryCode||"").trim().toUpperCase();
   if(providerName==="zelnum"&&(upload.input_type||"phone")==="phone"&&!/^[A-Z]{2}$/.test(countryCode))
     throw new Error("zelnum_country_required");
-  const existing=await env.DB.prepare("SELECT id FROM provider_tasks WHERE upload_id=? LIMIT 1").bind(uploadId).first();
-  if(existing)throw new Error("provider_task_already_created");
-  const claim=await env.DB.prepare(`
-    INSERT INTO provider_tasks(upload_id,user_id,telegram_id,resource_code,task_type,provider,country_code,status)
-    VALUES(?,?,?,?,?,?,?,'submitting')
-  `).bind(upload.id,upload.user_id,String(upload.telegram_id),upload.resource_code,taskType,providerName,
-    providerName==="zelnum"&&upload.input_type==="phone"?countryCode:null).run();
-  const localId=Number(claim.meta.last_row_id);let providerSubmissionStarted=false;
+  const existing=await env.DB.prepare("SELECT id,provider,status FROM provider_tasks WHERE upload_id=? LIMIT 1").bind(uploadId).first();
+  let localId;
+  if(existing){
+    // A Zelnum timeout/ambiguous response can be retried only from the same
+    // upload, using the same deterministic idempotency key and identical file.
+    // Never allow a second task for submitted, processing, completed or failed rows.
+    if(providerName!=="zelnum"||existing.provider!=="zelnum"||existing.status!=="submission_unknown")
+      throw new Error("provider_task_already_created");
+    const retry=await env.DB.prepare(`
+      UPDATE provider_tasks SET status='submitting',last_error=NULL,updated_at=CURRENT_TIMESTAMP
+      WHERE id=? AND provider='zelnum' AND status='submission_unknown'
+    `).bind(existing.id).run();
+    if(Number(retry.meta?.changes||0)!==1)throw new Error("provider_task_already_created");
+    localId=Number(existing.id);
+  }else{
+    const claim=await env.DB.prepare(`
+      INSERT INTO provider_tasks(upload_id,user_id,telegram_id,resource_code,task_type,provider,country_code,status)
+      VALUES(?,?,?,?,?,?,?,'submitting')
+    `).bind(upload.id,upload.user_id,String(upload.telegram_id),upload.resource_code,taskType,providerName,
+      providerName==="zelnum"&&upload.input_type==="phone"?countryCode:null).run();
+    localId=Number(claim.meta.last_row_id);
+  }
+  let providerSubmissionStarted=false;
   try{
     if(!env.TELEGRAM_BOT_TOKEN)throw new Error("telegram_storage_configuration_missing");
     const infoResponse=await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/getFile?file_id=${encodeURIComponent(upload.telegram_file_id)}`);
@@ -4372,7 +4387,7 @@ if (request.method === "GET" && url.pathname === "/api/admin/provider-tasks") {
     await requireAdmin(request, env);
     await ensureProviderTasksSchema(env);
     const result = await env.DB.prepare(`
-      SELECT id, upload_id, user_id, resource_code, task_type, provider_task_id,
+      SELECT id, upload_id, user_id, resource_code, task_type, provider, country_code, provider_task_id,
         status, provider_status, total, success, failure, last_error,
         created_at, updated_at, completed_at
       FROM provider_tasks ORDER BY id DESC LIMIT 50
