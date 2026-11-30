@@ -3478,7 +3478,7 @@ function wireAdmin(){
           ?'<button class="btn danger manual-order-refund" data-order-id="'+Number(order.id)+'" type="button">Issue manual refund</button>'
           :Number(order.refunded)?'<span class="pill">REFUNDED</span>':"";
         const canSubmitPaidOrders=adminRole==="main_admin"||adminRole==="full_admin"||adminPermissions.includes("checknumber_validate");
-        const retryingUncertainZelnum=order.provider==="zelnum"&&order.provider_task_status==="submission_unknown";
+        const retryingUncertainZelnum=String(order.resource_code||"").startsWith("zelnum_")&&order.provider_task_status==="submission_unknown";
         const submitButton=canSubmitPaidOrders&&order.status==="pending"&&(!Number(order.provider_task_exists)||retryingUncertainZelnum)
           ?'<button class="btn admin-submit-order" data-order-id="'+Number(order.id)+'" data-upload-id="'+Number(order.upload_id)+'" data-input-type="'+esc(order.input_type||"phone")+'" type="button">Submit paid order to Zelnum</button>'
           :"";
