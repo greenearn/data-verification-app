@@ -2046,13 +2046,12 @@ form.append("consent_version", selectedCode === "phoneCheck" ? "phone-validation
       uploadedFileId=Number(result.upload_id);
       const orderButton=document.getElementById("place-order-button");
       if(orderButton){
-        const selectedService=services.find(service=>service.resource_code===selectedCode);
-        orderButton.classList.toggle("hidden",!selectedService||!selectedService.can_order);
+        orderButton.classList.remove("hidden");
         orderButton.disabled=false;
       }
       resultBox.textContent=
         "File uploaded successfully. Upload ID: "+result.upload_id+
-        (services.some(service=>service.resource_code===selectedCode&&service.can_order)?" · Your file is ready for checkout.":"");
+        " · Ready for checkout. Service eligibility and wallet balance will be checked securely when you confirm.";
 
     }catch(error){
       uploadedFileId=null;
@@ -2064,8 +2063,8 @@ form.append("consent_version", selectedCode === "phoneCheck" ? "phone-validation
     const button=document.getElementById("place-order-button");
     const resultBox=document.getElementById("upload-file-result");
     const selectedService=services.find(service=>service.resource_code===selectedCode);
-    if(!uploadedFileId||!selectedService||!selectedService.can_order){
-      resultBox.textContent="Upload a file for an enabled service first.";
+    if(!uploadedFileId||!selectedService){
+      resultBox.textContent="Upload a file for the selected service first.";
       return;
     }
     if(!await appConfirm("Place this "+selectedService.name+" order? The final price will be calculated from your uploaded file and deducted from your USDT wallet."))return;
