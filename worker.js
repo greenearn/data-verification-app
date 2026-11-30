@@ -1583,7 +1583,13 @@ async function zelnumApi(env,path,options={}) {
   const response=await fetch(base+path,{...options,headers:{...(options.headers||{}),"X-API-Key":env.ZELNUM_API_KEY}});
   const raw=await response.text();let data;
   try{data=JSON.parse(raw);}catch{data={};}
-  if(!response.ok){const error=new Error("zelnum_request_failed");error.providerStatus=response.status;throw error;}
+  if(!response.ok){
+    const detail=String(data?.message||data?.error||data?.detail||data?.description||"").replace(/[\\r\\n\\t]+/g," ").trim().slice(0,160);
+    const error=new Error("zelnum_request_failed");
+    error.providerStatus=response.status;
+    error.providerMessage=detail;
+    throw error;
+  }
   if(data&&data.data&&typeof data.data==="object"&&!Array.isArray(data.data))data={...data,...data.data};
   return data;
 }
@@ -1737,8 +1743,11 @@ async function submitStagedProviderTask(env, uploadId, options = {}) {
   }catch(error){
     const rejected=[400,401,402,403,404,413].includes(Number(error.providerStatus));
     const finalStatus=providerSubmissionStarted&&!rejected?"submission_unknown":"failed";
-    await env.DB.prepare("UPDATE provider_tasks SET status=?,last_error=?,updated_at=CURRENT_TIMESTAMP WHERE id=?")
-      .bind(finalStatus,String(error.message||"submission_failed").slice(0,200),localId).run();
+    const diagnostic=error.providerStatus
+      ? "zelnum_http_"+Number(error.providerStatus)+(error.providerMessage?":"+String(error.providerMessage).slice(0,160):"")
+      : String(error.message||"submission_failed").slice(0,200);
+    await env.DB.prepare("UPDATE provider_tasks SET status=?,provider_status=?,last_error=?,updated_at=CURRENT_TIMESTAMP WHERE id=?")
+      .bind(finalStatus,error.providerStatus?String(error.providerStatus):null,diagnostic,localId).run();
     if(finalStatus==="failed")await env.DB.prepare("UPDATE orders SET status='failed' WHERE result_reference=? AND status='pending'")
       .bind("upload:"+uploadId).run();
     throw error;
